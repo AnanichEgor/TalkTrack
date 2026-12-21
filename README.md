@@ -161,9 +161,6 @@ Source and model licenses and attribution are in [ThirdParty/](ThirdParty/README
   several minutes for a long meeting. Recording is never blocked by processing.
 - **Speaker separation** works best with a few clearly different voices; with many
   people on one loudspeaker voices can be merged or split and may need renaming.
-- **Not notarized.** Release builds are ad-hoc signed, so macOS blocks the first
-  launch until you allow it (see [Opening the unsigned app](#opening-the-unsigned-app)),
-  and may ask for the permissions again after each update.
 
 ## Installation
 
@@ -173,9 +170,8 @@ Source and model licenses and attribution are in [ThirdParty/](ThirdParty/README
    download, compare `shasum -a 256 TalkTrack.dmg` with
    [TalkTrack.dmg.sha256](https://github.com/AnanichEgor/TalkTrack/releases/latest/download/TalkTrack.dmg.sha256).
 2. Open the DMG and drag **TalkTrack** to **Applications**.
-3. Open TalkTrack. The app is not signed with an Apple Developer ID, so macOS blocks
-   the first launch; allow it once as described in
-   [Opening the unsigned app](#opening-the-unsigned-app).
+3. Open TalkTrack. The app is signed with an Apple Developer ID and notarized by Apple;
+   macOS asks once whether to open an app downloaded from the internet: click **Open**.
 4. TalkTrack lives in the menu bar (no Dock icon). Open its main window from the
    menu bar icon.
 5. Open **Settings ▸ Models** and download the models (about 7–11 GB).
@@ -184,36 +180,19 @@ Source and model licenses and attribution are in [ThirdParty/](ThirdParty/README
    Permissions has a button that opens it). Create a meeting and press **Record**;
    macOS asks for Microphone access on the first recording.
 
-### Opening the unsigned app
+### Signature
 
-TalkTrack is ad-hoc signed and not notarized by Apple (that requires a paid Apple
-Developer account). macOS therefore cannot confirm who made it and, on the first
-launch, shows *"Apple could not verify “TalkTrack” is free of malware…"* with only
-**Done** and **Move to Trash**. The app is fine to run; you just have to allow it
-once. Use either method.
-
-**Method 1: System Settings**
-
-1. Open TalkTrack from Applications. When the warning appears, click **Done**
-   (not Move to Trash).
-2. Open the Apple menu ▸ **System Settings ▸ Privacy & Security**.
-3. Scroll down to **Security**. You will see *"“TalkTrack” was blocked to protect
-   your Mac."* Click **Open Anyway**. The button is shown for about an hour after
-   the blocked launch; if it is missing, open TalkTrack again and come back.
-4. Enter your Mac password or use Touch ID, then click **Open Anyway** in the
-   dialog that follows.
-
-**Method 2: Terminal**
-
-macOS blocks the app because the browser marked the download as coming from the
-internet. Removing that mark lets it open normally:
+Since version 0.10.1 releases are signed with an Apple Developer ID (team `XG948CSUCR`) and
+notarized by Apple, which scans each release for malicious code. To check a copy yourself:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/TalkTrack.app
+spctl --assess --type execute --verbose /Applications/TalkTrack.app
 ```
 
-Then open TalkTrack as usual. Run the command after copying the app to
-Applications.
+It should answer `accepted` and `source=Notarized Developer ID`. TalkTrack runs with the
+hardened runtime and a single entitlement, audio input, which the microphone needs.
+
+Versions up to 0.10.0 were not notarized, and macOS blocks their first launch.
 
 ### Your own text model (OpenAI-compatible API)
 
@@ -251,14 +230,13 @@ keeps **Update Available** in the menu bar menu. Download the new `TalkTrack.dmg
 drag TalkTrack to Applications to replace the old copy; meetings, models and settings
 are kept. Only the release version and links are read; nothing about you is sent.
 
-**After an update** (a new `TalkTrack.dmg` replacing the app) repeat one of the
-methods. Because the signature changes with every build, macOS may also ask again
-for Microphone access, and dictation for Accessibility and Input Monitoring; if recording or
-Settings ▸ General ▸ Permissions reports that access is missing, open **System Settings ▸
-Privacy & Security**, remove TalkTrack from those lists with **–**, reopen TalkTrack and allow
-access again. TalkTrack now records system audio with **System Audio Recording
-Only** instead of Screen & System Audio Recording: switch it on there once, and you can remove
-TalkTrack from the Screen & System Audio Recording list.
+**Updating from 0.10.0 or earlier.** Those versions were signed differently, so macOS treats
+0.10.1 as a new app once: it may ask again for Microphone access, System Audio Recording Only,
+and, for dictation, Accessibility and Input Monitoring, and for access to a saved text server
+key. If recording or Settings ▸ General ▸ Permissions reports that access is missing although
+TalkTrack is switched on, open **System Settings ▸ Privacy & Security**, remove TalkTrack from
+those lists with **–**, reopen TalkTrack and allow access again. Later updates keep the
+permissions, because the signature stays the same.
 
 ### Where data is stored
 
@@ -322,7 +300,7 @@ cd TalkTrack
 ./scripts/package.sh
 ```
 
-builds a Release app for arm64, signs it ad-hoc and writes `.build/dist/TalkTrack.dmg`
+builds a Release app for arm64, signs it ad-hoc (for local use) and writes `.build/dist/TalkTrack.dmg`
 with a `.sha256` file. The version comes from `CFBundleShortVersionString` in
 `project.yml` and appears in the disk name and the app. Raise it (and
 `CFBundleVersion`) for every release: the app's update check compares it with the
@@ -337,8 +315,9 @@ gh release create v0.2.0 .build/dist/TalkTrack.dmg .build/dist/TalkTrack.dmg.sha
   --title "TalkTrack 0.2.0" --notes "What changed in this version"
 ``` The app icon is drawn by `swift scripts/make-app-icon.swift`.
 
-With a paid Apple Developer Program membership the same script produces a
-Developer ID signed, notarized DMG that opens without warnings:
+Published releases are signed with a Developer ID and notarized, so they open without
+warnings. This needs a Developer ID Application certificate in the keychain and a
+notarytool profile (Apple ID with an app-specific password):
 
 ```sh
 xcrun notarytool store-credentials talktrack-notary   # once
