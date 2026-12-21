@@ -62,7 +62,11 @@ struct WorkspaceServices {
     /// Plays saved-voice samples in Settings ▸ Speakers; nil until a library opens.
     private(set) var samplePreview: VoiceSamplePreview?
     /// New releases on GitHub (Settings ▸ General ▸ Updates, menu bar).
-    let updates = UpdateChecker(currentVersion: AppModel.version)
+    let updates: UpdateChecker
+    /// Installs them in place of this copy, when it is a published build.
+    let installer: UpdateInstaller
+    /// The user agreed to restart: the new version replaces this copy on the way out.
+    @ObservationIgnored var restartsForUpdate = false
     /// The user's OpenAI-compatible text server (Settings ▸ Models).
     let textServer = TextServerSettingsPresentation()
     let setupError: String?
@@ -93,6 +97,14 @@ struct WorkspaceServices {
     private var modelCleanupStarted = false
 
     init() {
+        let bundle = Bundle.main.bundleURL
+        var fetch: @Sendable (URL) async throws -> Data = { try await UpdateChecker.download($0) }
+        var tools = UpdateInstaller.Tools()
+        #if DEBUG && TALKTRACK_DEVTOOLS
+        ReviewSupport.useUpdateFixture(&fetch, &tools)
+        #endif
+        updates = UpdateChecker(currentVersion: Self.version, fetch: fetch)
+        installer = UpdateInstaller(app: bundle, currentVersion: Self.version, team: CodeSignature.releaseTeam(of: bundle), tools: tools)
         do {
             let runtime = try InferenceRuntime(), catalog = try ModelCatalog.bundled()
             self.runtime = runtime; self.catalog = catalog

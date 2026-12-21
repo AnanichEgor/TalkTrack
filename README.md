@@ -226,9 +226,21 @@ switch.
 TalkTrack checks GitHub for a new release at launch and once a day (Settings ▸
 General ▸ Updates, where automatic checks can be turned off and **Check Now** checks
 immediately). When a newer version exists, TalkTrack shows it once in an alert and
-keeps **Update Available** in the menu bar menu. Download the new `TalkTrack.dmg` and
-drag TalkTrack to Applications to replace the old copy; meetings, models and settings
-are kept. Only the release version and links are read; nothing about you is sent.
+keeps **Update Available** in the menu bar menu. Only the release version, links and
+checksum are read; nothing about you is sent.
+
+**Install Update** downloads the new version and checks it: the checksum GitHub reports,
+the developer's signature and Apple's notarization. TalkTrack then asks to restart; it saves
+notes and unfinished transcriptions, replaces itself and opens again. Meetings, models and
+settings are kept. Nothing is installed without **Restart and Update**, and never during a
+recording, an import or a library move. If anything fails, the installed copy stays as it was.
+
+TalkTrack updates itself since version 0.11.0; install 0.11.0 itself by hand: download
+`TalkTrack.dmg`, quit TalkTrack and drag the new copy to Applications. The same applies when
+TalkTrack may not change its folder (for example on a Mac account without administrator
+rights) or runs from the disk image: the button is then called **Download**.
+
+Only one copy of TalkTrack runs at a time; opening a second one shows the first.
 
 **Updating from 0.10.0 or earlier.** Those versions were signed differently, so macOS treats
 0.10.1 as a new app once: it may ask again for Microphone access, System Audio Recording Only,
@@ -308,7 +320,9 @@ latest release tag, so the tag must be `v` plus the same version.
 
 To publish, push the commit and create a GitHub release with a tag matching the
 version, attaching both files under exactly these names (the download links in this
-README always point to the latest release):
+README always point to the latest release). Installed copies update themselves from that
+DMG and refuse one that is not signed with the same Developer ID, not notarized, or whose
+app version differs from the tag:
 
 ```sh
 gh release create v0.2.0 .build/dist/TalkTrack.dmg .build/dist/TalkTrack.dmg.sha256 \

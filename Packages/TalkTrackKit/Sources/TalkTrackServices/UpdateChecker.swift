@@ -34,16 +34,18 @@ public struct AvailableUpdate: Equatable, Sendable {
     /// The GitHub release page with notes and the DMG.
     public let pageURL: URL
     public let downloadURL: URL?
+    /// Checksum of the DMG as GitHub reports it.
+    public let sha256: String?
 
-    public init(version: String, pageURL: URL, downloadURL: URL?) {
-        self.version = version; self.pageURL = pageURL; self.downloadURL = downloadURL
+    public init(version: String, pageURL: URL, downloadURL: URL?, sha256: String? = nil) {
+        self.version = version; self.pageURL = pageURL; self.downloadURL = downloadURL; self.sha256 = sha256
     }
 }
 
 /// Asks GitHub for the latest published release of TalkTrack and compares it
 /// with the running version. Only the version, page and asset links are read;
-/// nothing about the user or their meetings is sent. Updates are installed by
-/// the user from the release page.
+/// nothing about the user or their meetings is sent. `UpdateInstaller` installs
+/// an update when the user asks for it.
 @MainActor @Observable public final class UpdateChecker {
     public enum Status: Equatable {
         case idle, checking
@@ -116,7 +118,7 @@ public struct AvailableUpdate: Equatable, Sendable {
     }
 
     private struct Release: Decodable {
-        struct Asset: Decodable { let name: String; let browser_download_url: URL }
+        struct Asset: Decodable { let name: String; let browser_download_url: URL; let digest: String? }
         let tag_name: String
         let html_url: URL
         let draft: Bool?
@@ -132,8 +134,10 @@ public struct AvailableUpdate: Equatable, Sendable {
             throw UpdateCheckError.unreadableRelease
         }
         guard running < latest else { return nil }
-        let dmg = release.assets?.first { $0.name.hasSuffix(".dmg") }?.browser_download_url
-        return AvailableUpdate(version: latest.description, pageURL: release.html_url, downloadURL: dmg)
+        let dmg = release.assets?.first { $0.name.hasSuffix(".dmg") }
+        let sha256 = dmg?.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
+        return AvailableUpdate(version: latest.description, pageURL: release.html_url,
+                               downloadURL: dmg?.browser_download_url, sha256: sha256)
     }
 
     public nonisolated static func download(_ url: URL) async throws -> Data {

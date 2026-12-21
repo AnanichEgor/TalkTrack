@@ -53,6 +53,23 @@ and long file operations stay off the main actor.
 A local `project.devtools.yml`, when present, adds maintainer-only debug screens
 and model fixtures to the generated project; it is not part of the repository.
 
+## Updates
+
+`UpdateChecker` reads GitHub's latest release; `UpdateInstaller` downloads its DMG into an
+item-replacement folder on the app's disk and checks the SHA-256 digest, the image (Developer
+ID team, notarized), then the copied app (same team and bundle id, version equal to the tag and
+newer than the running one, minimum macOS). Only copies signed with a Developer ID replace
+themselves; Debug builds offer the download. After **Restart and Update**, the normal quit path
+saves everything (`prepareToQuit`), `replace()` swaps the two apps in one step (`renamex_np`),
+and the new copy is opened with `--replaces <pid>`: it signals the old one (`SIGUSR1`) and waits
+for its exit before opening the library (`OnlyCopy`, `SingleCopy`).
+
+Check a DMG with the same steps before publishing it:
+
+```bash
+TALKTRACK_UPDATE_DMG=$PWD/.build/dist/TalkTrack.dmg TALKTRACK_UPDATE_TEAM=<team id> TALKTRACK_UPDATE_VERSION=<version> ./scripts/test.sh --filter UpdateInstallerTests
+```
+
 ## Data locations
 
 - Meetings: `~/Documents/TalkTrack/.talktrack-library` (or the same marked folder

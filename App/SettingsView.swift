@@ -71,6 +71,7 @@ struct WindowReader: NSViewRepresentable {
 // MARK: General
 
 private struct UpdateSettings: View {
+    let model: AppModel
     @Bindable var updates: UpdateChecker
 
     var body: some View {
@@ -80,16 +81,26 @@ private struct UpdateSettings: View {
             HStack(alignment: .center, spacing: 8) {
                 status
                 Spacer()
-                if let update = updates.available {
-                    Button("Release Notes") { NSWorkspace.shared.open(update.pageURL) }
-                    Button("Download") { NSWorkspace.shared.open(update.downloadURL ?? update.pageURL) }
-                }
                 Button("Check Now") { Task { await updates.check() } }
-                    .disabled(updates.status == .checking)
+                    .disabled(updates.status == .checking || model.installer.isWorking)
             }
-            Text("TalkTrack asks GitHub for the latest release at launch and once a day. Nothing about you or your meetings is sent. To update, download the new TalkTrack.dmg and replace the app in Applications.")
+            if let update = updates.available {
+                HStack(spacing: 8) {
+                    if let installProblem { installProblem.fixedSize(horizontal: false, vertical: true) }
+                    Spacer()
+                    Button("Release Notes") { NSWorkspace.shared.open(update.pageURL) }
+                    UpdateButton(model: model, update: update)
+                }
+            }
+            Text("TalkTrack asks GitHub for the latest release at launch and once a day. Nothing about you or your meetings is sent. An update is installed only when you ask for it: TalkTrack downloads it, checks that it is signed by the developer and notarized by Apple, and opens again.")
                 .font(.callout).foregroundStyle(.secondary)
         }
+    }
+
+    private var installProblem: Text? {
+        if case .failed(let message) = model.installer.state { return Text(message).foregroundStyle(Color.errorText) }
+        if case .ready = model.installer.state, let blocker = model.updateBlocker { return Text(blocker).foregroundStyle(.secondary) }
+        return nil
     }
 
     @ViewBuilder private var status: some View {
@@ -172,7 +183,7 @@ struct StorageSettings: View {
                 Text("Models are stored separately from meetings and stay on this Mac.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            UpdateSettings(updates: model.updates)
+            UpdateSettings(model: model, updates: model.updates)
         }
         .formStyle(.grouped)
         .alert("Move the library?", isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }),

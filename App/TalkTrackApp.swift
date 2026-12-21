@@ -3,6 +3,14 @@ import SwiftUI
 import TalkTrackServices
 
 @main
+enum Main {
+    /// Before SwiftUI creates the delegate and its model, so a second copy opens nothing.
+    @MainActor static func main() {
+        guard OnlyCopy.claim() else { return }
+        TalkTrackApp.main()
+    }
+}
+
 struct TalkTrackApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.openWindow) private var openWindow
@@ -91,7 +99,7 @@ private struct MenuBarContent: View {
             Divider()
         }
         if let update = model.updates.available {
-            Button("Update Available: TalkTrack \(update.version)…") { NSWorkspace.shared.open(update.pageURL) }
+            UpdateMenuItem(model: model, update: update)
             Divider()
         }
         Button("Open TalkTrack") { showMainWindow() }
@@ -162,19 +170,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Once per version, and never over a recording (the menu bar still shows it).
     private func announce(_ update: AvailableUpdate) {
         guard !model.isCapturing else { return }
-        let alert = NSAlert()
-        alert.messageText = "TalkTrack \(update.version) is available"
-        alert.informativeText = "You have version \(model.updates.currentVersion). Download the new TalkTrack.dmg and drag TalkTrack to Applications to replace this copy. Meetings, models and settings are kept."
-        alert.addButton(withTitle: "Download")
-        alert.addButton(withTitle: "Release Notes")
-        alert.addButton(withTitle: "Later")
-        NSApp.activate()
-        switch alert.runModal() {
-        case .alertFirstButtonReturn: NSWorkspace.shared.open(update.downloadURL ?? update.pageURL)
-        case .alertSecondButtonReturn: NSWorkspace.shared.open(update.pageURL)
-        default: break
-        }
+        model.offerUpdate(update)
     }
+
+    /// An update that was downloaded but not confirmed is not installed.
+    func applicationWillTerminate(_ notification: Notification) { model.installer.discard() }
 
     /// A click on the Dock icon with no window open shows the main window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -196,10 +196,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A second request while saving: the first one finishes the quit.
         guard !quitting else { return .terminateCancel }
         // Logout, restart and shutdown cannot wait for an answer: save and quit.
-        if model.isCapturing, !Self.isSystemQuit, !confirmStopAndQuit() { return .terminateCancel }
+        if model.isCapturing, !Self.isSystemQuit, !confirmStopAndQuit() {
+            model.restartsForUpdate = false
+            return .terminateCancel
+        }
         quitting = true
+        let updates = model.restartsForUpdate && !Self.isSystemQuit
         Task {
             await model.prepareToQuit()
+            if updates { await model.replaceAndReopen() }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

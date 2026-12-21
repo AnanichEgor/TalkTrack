@@ -8,7 +8,7 @@ import Testing
         {"tag_name": "\(tag)", "html_url": "https://github.com/AnanichEgor/TalkTrack/releases/tag/\(tag)",
          "draft": false, "prerelease": \(prerelease),
          "assets": [{"name": "TalkTrack.dmg.sha256", "browser_download_url": "https://example.invalid/a.sha256"},
-                    {"name": "TalkTrack.dmg", "browser_download_url": "https://example.invalid/TalkTrack.dmg"}]}
+                    {"name": "TalkTrack.dmg", "browser_download_url": "https://example.invalid/TalkTrack.dmg", "digest": "sha256:ab12"}]}
         """.utf8)
     }
 
@@ -23,6 +23,7 @@ import Testing
         let update = try #require(try UpdateChecker.newer(than: "0.1.0", release: Self.release("v0.2.0")))
         #expect(update.version == "0.2.0")
         #expect(update.downloadURL?.lastPathComponent == "TalkTrack.dmg")
+        #expect(update.sha256 == "ab12")
         #expect(update.pageURL.absoluteString.hasSuffix("/tag/v0.2.0"))
         #expect(try UpdateChecker.newer(than: "0.1.0", release: Self.release("v0.1.0")) == nil)
         #expect(try UpdateChecker.newer(than: "0.3.0", release: Self.release("v0.2.0")) == nil)
